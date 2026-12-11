@@ -8,7 +8,7 @@ self.onmessage=async ev=>{
   progress('Loading Python WebAssembly runtime from pinned CDN…');
   importScripts(runtime+'pyodide.js');
   const py=await loadPyodide({indexURL:runtime,stdout:t=>progress(t),stderr:t=>progress(t)});
-  if(m.mode==='export'){progress('Loading NumPy…');await py.loadPackage('numpy');}
+  progress('Loading NumPy…');await py.loadPackage('numpy');
   py.FS.mkdir('/memo');
   py.FS.writeFile('/memo/tekton.zip',new Uint8Array(m.tekton));py.FS.writeFile('/memo/seed.rvt',new Uint8Array(m.seed));
   progress('Reading local Tekton archive…');
