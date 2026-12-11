@@ -3,7 +3,7 @@ const runtime='https://cdn.jsdelivr.net/pyodide/v0.27.7/full/';
 const progress=message=>postMessage({type:'progress',message});
 self.onmessage=async ev=>{
  try{
-  const m=ev.data;if(!['probe','export'].includes(m.mode))throw Error('Invalid operation');
+  const m=ev.data;if(!['probe','export','floor-test'].includes(m.mode))throw Error('Invalid operation');
   if(!m.tekton||!m.seed||(m.mode==='export'&&(!m.engine||!m.job)))throw Error('Missing setup files');
   progress('Loading Python WebAssembly runtime from pinned CDN…');
   importScripts(runtime+'pyodide.js');
@@ -16,6 +16,13 @@ self.onmessage=async ev=>{
   py.FS.writeFile('/memo/browser_bridge.py',await r.text());
   await py.runPythonAsync("import sys,json\nsys.path.insert(0,'/memo')\nimport browser_bridge as b\nt=b.extract_sources('/memo/tekton.zip','/memo/tekton','tekton')\n");
   py.FS.unlink('/memo/tekton.zip');
+  if(m.mode==='floor-test'){
+   progress('Testing native floor translation; preserving original floor topology…');
+   const f=await fetch(new URL('memo-native-floor-test.py',self.location.href),{cache:'no-store'});if(!f.ok)throw Error('Floor writer HTTP '+f.status);
+   py.FS.writeFile('/memo/floor_test.py',await f.text());
+   const report=await py.runPythonAsync("import runpy\noldargv=sys.argv[:]\ntry:\n sys.argv=['/memo/floor_test.py',str(t),'/memo/seed.rvt','/memo/floor.rvt','200','200']\n runpy.run_path('/memo/floor_test.py',run_name='__main__')\nfinally:\n sys.argv=oldargv\nopen('/memo/floor.rvt.json').read()");
+   const bytes=py.FS.readFile('/memo/floor.rvt');postMessage({type:'floor-test',report:JSON.parse(report),bytes:bytes.buffer},[bytes.buffer]);return;
+  }
   if(m.mode==='probe'){
    progress('Decoding RVT and writing a disposable native wall test…');
    const result=await py.runPythonAsync("r=b.inspect_seed(t,'/memo/seed.rvt')\nr['write_probe']=b.probe_wall(t,'/memo/seed.rvt','/memo/probe.rvt')\njson.dumps(r)");
