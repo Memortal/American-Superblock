@@ -92,7 +92,7 @@ summary{font-size:12px;font-weight:600;cursor:pointer}.report-footer{font-size:9
 <div class="program-key"><span><i style="background:#dca0bd"></i>Triplex homes</span><span><i style="background:#85ab7d"></i>Upper box units</span><span><i style="background:#91b6c9"></i>Upper L units</span><span><i style="background:#d99a4e"></i>Offices</span><span><i style="background:#888"></i>Cores</span><span><i style="background:#080808"></i>Cut structure</span></div><div id="proposalMetrics"></div><section class="report-section" id="parkingReport"></section>
 <div class="row" style="grid-template-columns:1fr 1fr"><label for="ifcExportScope">IFC export scope</label><select id="ifcExportScope"><option value="all">Entire superblock</option><option value="B1">Building A only</option><option value="B2">Building B only</option><option value="B3">Building C only</option><option value="B4">Building D only</option><option value="CORE">The Core only</option></select></div>
 <div class="sub" id="ifcExportStatus" role="status" aria-live="polite">Exports all levels of the selected building, in original site coordinates.</div>
-<div class="action-row" style="margin-bottom:8px"><button id="exportIfc2x3Floors" class="primary" style="grid-column:1/-1" title="Full IFC2x3 model with shared levels and native-element candidates">Download Complete Revit IFC2x3 ↗</button><button class="primary" style="grid-column:1/-1" onclick="document.getElementById('exportRevitIfc').click()">Download IFC for Revit (Beta) ↗</button><button onclick="document.getElementById('exportIfc').click()">Download standard IFC ↗</button><button onclick="document.getElementById('unitSchedule').open=!document.getElementById('unitSchedule').open">Unit schedule ↓</button></div><div class="sub" style="margin-bottom:18px">IFC2x3 includes all supported source geometry, shared levels, typed floors and simple walls/columns/beams. Complex elements retain geometry. A JSON report lists coverage and errors; native editability must be checked in Revit.</div>
+<div class="action-row" style="margin-bottom:8px"><button id="exportCleanRevitIfc" class="primary" style="grid-column:1/-1" title="Clean editable BIM option: union slabs and plumb eligible walls; geometry adjustments reported">Download Clean Revit BIM · IFC2x3 ↗</button><button id="exportIfc2x3Floors" class="primary" style="grid-column:1/-1" title="Full IFC2x3 model with shared levels and native-element candidates">Download Exact Revit IFC2x3 ↗</button><button class="primary" style="grid-column:1/-1" onclick="document.getElementById('exportRevitIfc').click()">Download IFC for Revit (Beta) ↗</button><button onclick="document.getElementById('exportIfc').click()">Download standard IFC ↗</button><button onclick="document.getElementById('unitSchedule').open=!document.getElementById('unitSchedule').open">Unit schedule ↓</button></div><div class="sub" style="margin-bottom:18px">Clean BIM merges coplanar slabs and simplifies eligible walls; V-section side faces may change. Exact IFC2x3 preserves source solids. Both include a JSON report. Native editing depends on Revit import.</div>
 <section class="report-section"><div class="section-heading"><h3>Building schedule</h3><span>ALL FLOORS</span></div><div id="buildingSchedule"></div></section>
 <section class="report-section"><div class="section-heading"><h3>Area &amp; site balance</h3><span>SQUARE FEET</span></div><div id="areaSchedule"></div></section>
 <details id="unitSchedule" class="report-section"><summary>Complete unit area schedule</summary><p class="note">Courtyard wings contain triplexes on Levels 1–3. Outer wings contain duplexes on Levels 2–3 above open parking; the 12 remaining lower L-shaped corners are three-level retail premises. Retained upper positions have one roof duplex across their two highest levels, with apartments below. The two lowest upper tiers are removed to extend the open fourth-floor terraces.</p><div id="unitAreaRows" class="schedule-scroll"></div></details>
@@ -1992,6 +1992,132 @@ document.getElementById('exportJson').onclick=()=>saveBim('Superblock_geometry.j
 // Deterministic 128-bit IDs encoded using the IFC alphabet (22 characters).
 function bimGuid(key){let h=[2166136261,2246822519,3266489917,668265263];for(const c of 'MEMO-Superblock-'+key)h=h.map((v,i)=>Math.imul(v^c.charCodeAt(0),16777619+i*2)>>>0);let n=h.reduce((a,v)=>(a<<32n)|BigInt(v),0n),s='';const abc='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$';for(let i=0;i<22;i++){s=abc[Number(n&63n)]+s;n>>=6n;}return s;}
 
+
+/* Revit clean BIM option. Source model is not mutated. All geometric adjustments
+   are confined to this explicit export mode and disclosed in its report. */
+function prepareCleanRevitModel(model,clip,scope='all'){
+ if(!clip||typeof clip.union!=='function')throw Error('Polygon clipping library is unavailable');
+ const eps=1e-5, col=1e-5, wallFit=.08, maxWallShift=1.0;
+ const stats={sourceParts:0,outputParts:0,flattenedSlabParts:0,maxSlabEdgeShiftFt:0,slabGroupsMerged:0,slabPartsBeforeUnion:0,slabPartsAfterUnion:0,circulationGroups:0,wallPartsRectified:0,wallPartsPlumbed:0,maxWallDisplacementFt:0,retainedComplexWalls:0,notes:[],adjustments:[]};
+ const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+ const area=r=>Math.abs(r.reduce((s,p,i)=>s+p[0]*r[(i+1)%r.length][1]-p[1]*r[(i+1)%r.length][0],0))/2;
+ function clean(raw){
+  if(!Array.isArray(raw)||raw.length<3||!raw.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))throw Error('Invalid ring');
+  let r=raw.map(q=>q.slice());
+  if(dist(r[0],r.at(-1))<eps)r.pop();
+  r=r.filter((q,i)=>dist(q,r[(i+r.length-1)%r.length])>=eps);
+  let changed=true;
+  while(changed&&r.length>3){
+   changed=false;
+   for(let i=0;i<r.length;i++){
+    const a=r[(i+r.length-1)%r.length],b=r[i],c=r[(i+1)%r.length],dx=c[0]-a[0],dy=c[1]-a[1],len=Math.hypot(dx,dy);
+    if(len<eps)continue;
+    const t=((b[0]-a[0])*dx+(b[1]-a[1])*dy)/(len*len);
+    if(t>=0&&t<=1&&Math.abs(dx*(b[1]-a[1])-dy*(b[0]-a[0]))/len<=col){r.splice(i,1);changed=true;break;}
+   }
+  }
+  if(r.length<3||area(r)<eps)throw Error('Degenerate ring');
+  return r;
+ }
+ const round=r=>r.map(p=>p.map(v=>Math.round(v*1e6)/1e6));
+ const shape=p=>[round(p.polygon),...(p.holes||[]).map(round)];
+ const polyArea=p=>area(p[0])-p.slice(1).reduce((s,r)=>s+area(r),0);
+ const multiArea=m=>m.reduce((s,p)=>s+polyArea(p),0);
+ const plain=p=>{const {topPolygon,topHoles,elevations,...out}=p;return out;};
+ function planarSlab(p,id){
+  if(p.elevations?.length)return null; // ramps/variable heights stay exact
+  if(!Number.isFinite(p.z)||!Number.isFinite(p.height)||p.height<=0)return null;
+  const bottom=[p.polygon,...(p.holes||[])],top=[p.topPolygon||p.polygon,...(p.topHoles||p.holes||[])];
+  if(bottom.length!==top.length||bottom.some((r,i)=>r.length!==top[i].length))return null;
+  const shift=Math.max(0,...bottom.flatMap((r,i)=>r.map((q,j)=>dist(q,top[i][j]))));
+  const rings=top.map(clean);
+  const out={...plain(p),polygon:rings[0],holes:rings.slice(1)};
+  // Preserve the original top walking surface, elevation and nominal thickness.
+  // V-section slab side faces may become vertical in this clean export.
+  if(shift>eps){stats.flattenedSlabParts++;stats.maxSlabEdgeShiftFt=Math.max(stats.maxSlabEdgeShiftFt,shift);stats.adjustments.push({sourceId:id,kind:'Slab top outline extruded vertically',maxEdgeShiftFt:shift});}
+  return out;
+ }
+ function fitWall(p,id){
+  if(p.elevations?.length||p.holes?.length||p.topHoles?.length||!Number.isFinite(p.height)||p.height<=0)return null;
+  const a=p.polygon,b=p.topPolygon||a;
+  if(!Array.isArray(a)||!Array.isArray(b)||a.length!==b.length||a.length<4)return null;
+  const mid=clean(a.map((q,i)=>[(q[0]+b[i][0])/2,(q[1]+b[i][1])/2]));
+  let best=null;
+  for(let i=0;i<mid.length;i++){
+   const q=mid[i],t=mid[(i+1)%mid.length],len=dist(q,t);if(len<eps)continue;
+   const u=[(t[0]-q[0])/len,(t[1]-q[1])/len],v=[-u[1],u[0]];
+   const xy=mid.map(p=>[p[0]*u[0]+p[1]*u[1],p[0]*v[0]+p[1]*v[1]]);
+   const lo=[Math.min(...xy.map(p=>p[0])),Math.min(...xy.map(p=>p[1]))],hi=[Math.max(...xy.map(p=>p[0])),Math.max(...xy.map(p=>p[1]))],w=hi[0]-lo[0],h=hi[1]-lo[1];
+   if(Math.min(w,h)<eps||Math.max(w,h)<2*Math.min(w,h)||Math.min(w,h)>3.2)continue;
+   const edge=Math.max(...xy.map(p=>Math.min(Math.abs(p[0]-lo[0]),Math.abs(p[0]-hi[0]),Math.abs(p[1]-lo[1]),Math.abs(p[1]-hi[1]))));
+   if(edge>wallFit)continue;
+   const polygon=[[lo[0],lo[1]],[hi[0],lo[1]],[hi[0],hi[1]],[lo[0],hi[1]]].map(p=>[u[0]*p[0]+v[0]*p[1],u[1]*p[0]+v[1]*p[1]]);
+   const difference=multiArea(clip.xor([round(mid)],[round(polygon)]));
+   if(difference>Math.max(eps,.025*area(mid)))continue;
+   if(!best||difference<best.difference)best={polygon,difference,edge,lo,hi,u,v};
+  }
+  if(!best)return null;
+  const offset=Math.max(...a.map((q,i)=>dist(q,b[i])/2))+best.edge;
+  if(offset>maxWallShift)return null;
+  if(offset>eps||mid.length!==a.length){stats.wallPartsRectified++;if(a.some((q,i)=>dist(q,b[i])>eps))stats.wallPartsPlumbed++;stats.maxWallDisplacementFt=Math.max(stats.maxWallDisplacementFt,offset);stats.adjustments.push({sourceId:id,kind:'Straight rectangular wall at mid-height',maxEstimatedDisplacementFt:offset,midsectionSymmetricDifferenceFt2:best.difference});}
+  return {...plain(p),polygon:best.polygon,holes:[]};
+ }
+ const elements=[],groups=new Map();
+ for(const e of model.elements){
+  if(scope!=='all'&&e.building!==scope)continue;
+  const parts=e.parts||[];stats.sourceParts+=parts.length;
+  if(e.type==='IFCSLAB'){
+   const leftovers=[];
+   for(const [i,p] of parts.entries()){
+    let normalized=null;
+    try{normalized=planarSlab(p,e.id+'-part-'+i);}catch(err){stats.notes.push({sourceId:e.id,reason:err.message});}
+    if(!normalized){leftovers.push(p);continue;}
+    // Union only slabs belonging to the same source slab, or circulation
+    // slabs of the same role/building/storey/elevation/thickness.
+    const circulation=e.circulation&&(/gallery|valley|corridor/i.test(e.role||'')||/gallery|valley|corridor/i.test(e.id));
+    const owner=circulation?'circulation:'+e.building+':'+(e.role||e.id):e.id;
+    // Exact elevation and thickness grouping: never bridge a vertical step.
+    const key=JSON.stringify([owner,e.building,e.level,normalized.z,normalized.height,!!e.roof]);
+    if(!groups.has(key))groups.set(key,{e,parts:[],originals:[],sourceIds:new Set(),circulation});
+    const g=groups.get(key);g.parts.push(normalized);g.originals.push(p);g.sourceIds.add(e.id);
+   }
+   if(leftovers.length)elements.push({...e,id:e.id+'-exact-slabs',parts:leftovers});
+  }else if(e.type==='IFCWALL'||e.type==='IFCWALLSTANDARDCASE'){
+   const cleaned=parts.map((p,i)=>{
+    try{const out=fitWall(p,e.id+'-part-'+i);if(out)return out;}catch(err){stats.notes.push({sourceId:e.id,reason:err.message});}
+    // Exact vertical polygons can still benefit from redundant-vertex cleanup,
+    // but do not distort rings or inclined walls which cannot become rectangles.
+    stats.retainedComplexWalls++;
+    if(!p.topPolygon&&!p.topHoles&&!p.elevations){try{return {...p,polygon:clean(p.polygon),holes:(p.holes||[]).map(clean)};}catch{}}
+    return p;
+   });
+   elements.push({...e,parts:cleaned});
+  }else elements.push(e);
+ }
+ for(const [key,g] of groups){
+  const first=g.parts[0],ids=[...g.sourceIds].sort();
+  let parts=g.parts;
+  stats.slabPartsBeforeUnion+=parts.length;
+  if(parts.length>1){
+   try{
+    // No buffer or gap-filling: Boolean union only. Preserve islands and holes.
+    const union=clip.union(...parts.map(shape));
+    if(!union.length)throw Error('Empty polygon union');
+    const out=union.map(p=>({...first,polygon:clean(p[0]),holes:p.slice(1).map(clean)}));
+    const expected=multiArea(union),actual=out.reduce((s,p)=>s+polyArea([p.polygon,...p.holes]),0);
+    if(Math.abs(expected-actual)>Math.max(.001,expected*1e-7))throw Error('Union area check failed');
+    parts=out;stats.slabGroupsMerged++;
+   }catch(err){stats.notes.push({sourceId:ids.join(', '),reason:'Slab union failed; retained individual planar pieces: '+err.message});}
+  }
+  if(g.circulation)stats.circulationGroups++;
+  stats.slabPartsAfterUnion+=parts.length;
+  const cleanId=g.e.id+'-clean-'+bimGuid(key);
+  elements.push({...g.e,id:cleanId,sourceIds:ids,parts});
+ }
+ stats.outputParts=elements.reduce((s,e)=>s+(e.parts||[]).length,0);
+ return {model:{...model,elements},stats};
+}
+
 function createCompleteIfc2x3(scope='all', model={buildings:bimBuildings,elements:sectionElements}, now=new Date(), meshFn=loftMesh){
  const buildings=model.buildings.filter(b=>scope==='all'||b.id===scope);
  if(!buildings.length)throw Error('No building selected');
@@ -2112,7 +2238,7 @@ function createCompleteIfc2x3(scope='all', model={buildings:bimBuildings,element
   const g={key,type,members:[]};typeGroups.set(key,g);return g;
  }
  function metadata(e,entity,key,mode){
-  const fields={SourceId:e.id,SourceBuilding:e.building,SourceType:e.type,SourceRole:e.role||'',ExportMode:mode,NativeValidated:'NO'};
+  const fields={SourceId:e.sourceIds?.join(';')||e.id,SourceBuilding:e.building,SourceType:e.type,SourceRole:e.role||'',ExportMode:mode,NativeValidated:'NO'};
   if(e.dwellingId)fields.DwellingId=e.dwellingId;
   if(e.bim?.typeId)fields.SourceTypeId=e.bim.typeId;
   const props=Object.entries(fields).map(([k,v])=>add('IFCPROPERTYSINGLEVALUE',q(k)+',$,IFCLABEL('+q(v)+'),$'));
@@ -2237,6 +2363,19 @@ function createCompleteIfc2x3(scope='all', model={buildings:bimBuildings,element
  return {name,data,stats:{...counts,byCategory,unexportedParts:counts.sourceParts-counts.exportedParts}};
 }
 
+
+document.getElementById('exportCleanRevitIfc').onclick=()=>{
+ const scope=document.getElementById('ifcExportScope').value,status=document.getElementById('ifcExportStatus');
+ try{
+  const source={buildings:bimBuildings,elements:sectionElements};
+  const cleaned=prepareCleanRevitModel(source,window.polygonClipping,scope);
+  const out=createCompleteIfc2x3(scope,cleaned.model);
+  const name=out.name.replace('_Complete_','_Clean_');
+  saveBim(name,out.data,'application/x-step');
+  saveBim(name.replace('.ifc','_report.json'),JSON.stringify({cleanup:cleaned.stats,export:out.stats},null,2),'application/json');
+  status.textContent='Clean IFC2x3: '+out.stats.nativeFloorCandidates+' floor candidates; '+out.stats.nativeWallCandidates+' wall candidates; '+cleaned.stats.slabPartsBeforeUnion+' → '+cleaned.stats.slabPartsAfterUnion+' planar slab parts; '+cleaned.stats.wallPartsPlumbed+' walls plumbed. '+out.stats.unexportedParts+' output parts not exported. See report; native status must be tested.';
+ }catch(e){status.textContent='Clean IFC2x3 failed: '+e.message;}
+};
 document.getElementById('exportIfc2x3Floors').onclick=()=>{
  const scope=document.getElementById('ifcExportScope').value,status=document.getElementById('ifcExportStatus');
  try{
