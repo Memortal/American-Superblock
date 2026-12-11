@@ -105,7 +105,7 @@ summary{font-size:12px;font-weight:600;cursor:pointer}.report-footer{font-size:9
     <div class="row"><label for="bimView">Model view</label><select id="bimView"><option value="source" selected>Massing</option><option value="bim">BIM + stairs</option><option value="slabs">Slabs only</option></select></div>
     <div class="row"><label for="bimLevel">Level filter</label><select id="bimLevel"><option value="all">All</option><option value="0">Level 01</option><option value="1">Level 02</option><option value="2">Level 03</option></select></div>
     <label class="check"><input id="groundOutlines" type="checkbox"> Project all source outlines on ground</label>
-    <div class="buttons" style="margin-top:10px"><button class="primary" id="exportIfc">Export IFC4</button><button id="exportJson">Export geometry JSON</button></div>
+    <div class="buttons" style="margin-top:10px"><button class="primary" id="exportIfc">Export IFC4</button><button id="exportJson">Export geometry JSON</button><button id="exportNativeFloors" title="Download source slab definitions for the MEMO Revit 2027 add-in (not an RVT file)">Export Native Revit Floors</button><a href="https://github.com/Memortal/American-Superblock/tree/native-revit-floors/revit-native" target="_blank" rel="noopener">Revit setup (preview)</a></div>
     <div id="bimStats" class="sub" style="margin-top:10px"></div>
     <div id="bimInspect" class="fixed" style="display:block;font-size:11px;line-height:1.6">Select a space in BIM view to inspect it.</div>
     <details><summary style="font-size:11px">Model notes</summary><div class="sub">Walls are a provisional 0.5′ thick; slabs are 0.75′ thick, contained inside the plan pieces. IFC uses metres and Z up. Source plan X maps to IFC X; source plan Y maps to IFC −Y. IDs persist between exports. Original building boundary lines and wing envelopes retained; missing corner return vertices repaired. Internal unit divisions add no gaps. This is a massing-to-BIM base, not a coordinated or construction-ready model.</div></details>
@@ -1988,6 +1988,16 @@ renderer.domElement.addEventListener('pointerup',e=>{
 });
 function saveBim(name,data,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 document.getElementById('exportJson').onclick=()=>saveBim('Superblock_geometry.json',JSON.stringify(geometryData(),null,2),'application/json');
+document.getElementById('exportNativeFloors').onclick=()=>{
+ try{
+  const g=geometryData(), focus=document.getElementById('buildingFocus').value;
+  const selected=g.buildings.find(b=>b.id===focus);
+  const elements=g.elements.filter(e=>e.type==='IFCSLAB'&&(!selected||e.building===selected.id));
+  if(!elements.length)throw new Error('No slabs in current scope');
+  const payload={version:g.version,format:'MEMO-REVIT-FLOORS-1',units:g.units,site:g.site,section:{floorHeight:g.section.floorHeight},building:selected?.id||'all',elements};
+  saveBim('Superblock_NativeFloors_'+payload.building+'.json',JSON.stringify(payload,null,2),'application/json');
+ }catch(e){document.getElementById('bimInspect').textContent='Native floor export failed: '+e.message;}
+};
 // Deterministic 128-bit IDs encoded using the IFC alphabet (22 characters).
 function bimGuid(key){let h=[2166136261,2246822519,3266489917,668265263];for(const c of 'MEMO-Superblock-'+key)h=h.map((v,i)=>Math.imul(v^c.charCodeAt(0),16777619+i*2)>>>0);let n=h.reduce((a,v)=>(a<<32n)|BigInt(v),0n),s='';const abc='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$';for(let i=0;i<22;i++){s=abc[Number(n&63n)]+s;n>>=6n;}return s;}
 function createIfc(scope='all'){
