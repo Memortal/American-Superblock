@@ -2494,12 +2494,12 @@ function memoNativeBlockJob(data,scope,plumbWalls=false){
   if(wasmWorker||el('memoNativeRun').disabled||el('memoBrowserIfc').disabled)throw Error('An export is already running.');
   const t=el('memoWasmTekton').files[0],s=el('memoWasmSeed').files[0],e=el('memoWasmEngine').files[0];
   if(!t||!s||(mode==='export'&&!e)){el('memoWasmSetup').open=true;throw Error('Select the original Tekton ZIP and StairSamples.rvt'+(mode==='export'?', plus the MEMO v2.0 engine ZIP.':'.'));}
-  const files=[t,s,...(mode==='export'?[e]:[])];if(files.some(f=>f.size<=0)||files.reduce((n,f)=>n+f.size,0)>200*1024*1024)throw Error('Setup files exceed 200 MB input limit');
+  const setupFiles=[t,s,...(mode==='export'?[e]:[])];if(setupFiles.some(f=>f.size<=0)||setupFiles.reduce((n,f)=>n+f.size,0)>200*1024*1024)throw Error('Setup files exceed 200 MB input limit');
   const ids=['memoWasmExport','memoWasmProbe','memoNativeRun','memoBrowserIfc','memoRevitScope','memoNativePlumb','memoWasmTekton','memoWasmSeed','memoWasmEngine','memoNativeHealth','memoNativeJob'];
   ids.forEach(id=>el(id).disabled=true);el('memoWasmCancel').disabled=false;
   clear();status.textContent='Preparing local files for the WebAssembly worker…';
   try{
-   const buffers=await Promise.all(files.map(f=>f.arrayBuffer()));
+   const buffers=await Promise.all(setupFiles.map(f=>f.arrayBuffer()));
    if(el('memoWasmCancel').disabled)throw Error('Cancelled');
    const worker=new Worker(new URL('memo-browser-worker.js?v=21',location.href));wasmWorker=worker;
    const reply=await new Promise((resolve,reject)=>{
