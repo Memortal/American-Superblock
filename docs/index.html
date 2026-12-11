@@ -92,7 +92,7 @@ summary{font-size:12px;font-weight:600;cursor:pointer}.report-footer{font-size:9
 <div class="program-key"><span><i style="background:#dca0bd"></i>Triplex homes</span><span><i style="background:#85ab7d"></i>Upper box units</span><span><i style="background:#91b6c9"></i>Upper L units</span><span><i style="background:#d99a4e"></i>Offices</span><span><i style="background:#888"></i>Cores</span><span><i style="background:#080808"></i>Cut structure</span></div><div id="proposalMetrics"></div><section class="report-section" id="parkingReport"></section>
 <div class="row" style="grid-template-columns:1fr 1fr"><label for="ifcExportScope">IFC export scope</label><select id="ifcExportScope"><option value="all">Entire superblock</option><option value="B1">Building A only</option><option value="B2">Building B only</option><option value="B3">Building C only</option><option value="B4">Building D only</option><option value="CORE">The Core only</option></select></div>
 <div class="sub" id="ifcExportStatus" role="status" aria-live="polite">Exports all levels of the selected building, in original site coordinates.</div>
-<div class="action-row" style="margin-bottom:8px"><button class="primary" style="grid-column:1/-1" onclick="document.getElementById('exportRevitIfc').click()">Download IFC for Revit (Beta) ↗</button><button onclick="document.getElementById('exportIfc').click()">Download standard IFC ↗</button><button onclick="document.getElementById('unitSchedule').open=!document.getElementById('unitSchedule').open">Unit schedule ↓</button></div><div class="sub" style="margin-bottom:18px">Revit beta adds slab types and material layers. Native editability depends on Revit's importer.</div>
+<div class="action-row" style="margin-bottom:8px"><button id="exportIfc2x3Floors" class="primary" style="grid-column:1/-1" title="IFC2x3 floor-only pilot based on successful Revit diagnostic">Download Native Floors · IFC2x3 ↗</button><button class="primary" style="grid-column:1/-1" onclick="document.getElementById('exportRevitIfc').click()">Download IFC for Revit (Beta) ↗</button><button onclick="document.getElementById('exportIfc').click()">Download standard IFC ↗</button><button onclick="document.getElementById('unitSchedule').open=!document.getElementById('unitSchedule').open">Unit schedule ↓</button></div><div class="sub" style="margin-bottom:18px">IFC2x3 exports horizontal floors only (native import pilot). IFC4 exports the full model. Complex parts are reported, and Revit editability must be checked.</div>
 <section class="report-section"><div class="section-heading"><h3>Building schedule</h3><span>ALL FLOORS</span></div><div id="buildingSchedule"></div></section>
 <section class="report-section"><div class="section-heading"><h3>Area &amp; site balance</h3><span>SQUARE FEET</span></div><div id="areaSchedule"></div></section>
 <details id="unitSchedule" class="report-section"><summary>Complete unit area schedule</summary><p class="note">Courtyard wings contain triplexes on Levels 1–3. Outer wings contain duplexes on Levels 2–3 above open parking; the 12 remaining lower L-shaped corners are three-level retail premises. Retained upper positions have one roof duplex across their two highest levels, with apartments below. The two lowest upper tiers are removed to extend the open fourth-floor terraces.</p><div id="unitAreaRows" class="schedule-scroll"></div></details>
@@ -1991,6 +1991,112 @@ document.getElementById('exportJson').onclick=()=>saveBim('Superblock_geometry.j
 
 // Deterministic 128-bit IDs encoded using the IFC alphabet (22 characters).
 function bimGuid(key){let h=[2166136261,2246822519,3266489917,668265263];for(const c of 'MEMO-Superblock-'+key)h=h.map((v,i)=>Math.imul(v^c.charCodeAt(0),16777619+i*2)>>>0);let n=h.reduce((a,v)=>(a<<32n)|BigInt(v),0n),s='';const abc='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$';for(let i=0;i<22;i++){s=abc[Number(n&63n)]+s;n>>=6n;}return s;}
+
+function createNativeFloorIfc2x3(scope='all', model={buildings:bimBuildings,elements:sectionElements}, now=new Date()){
+ const buildings=model.buildings.filter(b=>scope==='all'||b.id===scope);
+ if(!buildings.length)throw Error('No building selected');
+ const lines=[],add=(t,a)=>{lines.push('#'+(lines.length+1)+'='+t+'('+a+');');return '#'+lines.length;};
+ const q=s=>"'"+String(s??'').replaceAll("'","''")+"'",id=k=>q(bimGuid('IFC2X3-FLOORS-'+k)),n=x=>{if(!Number.isFinite(x))throw Error('Invalid number');return x.toFixed(9);};
+ const pt=(...p)=>add('IFCCARTESIANPOINT','('+p.map(n).join(',')+')');
+ const org=add('IFCORGANIZATION',"$,'MEMO Studio',$,$,$"),person=add('IFCPERSON',"$,$,'MEMO',$,$,$,$,$"),actor=add('IFCPERSONANDORGANIZATION',person+','+org+',$'),app=add('IFCAPPLICATION',org+",'1.0','MEMO Floor Export','MEMO'"),oh=add('IFCOWNERHISTORY',actor+','+app+',$,.ADDED.,$,$,$,'+Math.floor(now.getTime()/1000));
+ const zdir=add('IFCDIRECTION','(0.,0.,1.)'),xdir=add('IFCDIRECTION','(1.,0.,0.)');
+ const axis=(x=0,y=0,z=0)=>add('IFCAXIS2PLACEMENT3D',pt(x,y,z)+','+zdir+','+xdir),origin=axis(),place=(parent,x=0,y=0,z=0)=>add('IFCLOCALPLACEMENT',(parent||'$')+','+axis(x,y,z));
+ const ctx=add('IFCGEOMETRICREPRESENTATIONCONTEXT',"$,'Model',3,0.000001,"+origin+',$'),units=add('IFCUNITASSIGNMENT','('+['LENGTHUNIT:METRE','AREAUNIT:SQUARE_METRE','VOLUMEUNIT:CUBIC_METRE'].map(s=>{const [a,b]=s.split(':');return add('IFCSIUNIT','*,.'+a+'.,$,.'+b+'.');}).join(',')+')');
+ const project=add('IFCPROJECT',[id('project'),oh,q('MEMO Superblock native floor pilot'),'$','$','$','$','('+ctx+')',units].join(','));
+ const sp=place(),site=add('IFCSITE',[id('site'),oh,q('660 ft superblock'),'$','$',sp,'$','$','.ELEMENT.','$','$','$','$','$'].join(','));
+ const agg=(key,parent,children)=>{if(children.length)add('IFCRELAGGREGATES',[id(key),oh,'$','$',parent,'('+children.join(',')+')'].join(','));};
+ agg('project-site',project,[site]);
+ const material=add('IFCMATERIAL',q('MEMO slab material - unspecified')),types=new Map(),review=[],stats={floors:0,skipped:0,withOpenings:0,rectangles:0,polygons:0,roofOrLanding:0};
+ const tol=1e-6;
+ function ring(raw){
+  if(!Array.isArray(raw)||raw.length<3||!raw.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))throw Error('Invalid profile');
+  let r=raw.map(p=>[p[0]*FT,-p[1]*FT]);
+  const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  if(dist(r[0],r.at(-1))<tol)r.pop();
+  if(r.length<3||r.some((p,i)=>dist(p,r[(i+1)%r.length])<tol))throw Error('Degenerate profile edge');
+  const area=r.reduce((s,p,i)=>s+p[0]*r[(i+1)%r.length][1]-p[1]*r[(i+1)%r.length][0],0)/2;
+  if(Math.abs(area)<tol)throw Error('Zero area profile');
+  return {r,area};
+ }
+ function polyline(r,outer,anchor){
+  const v=(r.area>0)===outer?r.r:r.r.slice().reverse(),refs=v.map(p=>pt(p[0]-anchor[0],p[1]-anchor[1]));refs.push(refs[0]);
+  return add('IFCPOLYLINE','('+refs.join(',')+')');
+ }
+ function rectangle(r){
+  if(r.length!==4)return null;
+  const d=r.map((p,i)=>[r[(i+1)%4][0]-p[0],r[(i+1)%4][1]-p[1]]),l=d.map(v=>Math.hypot(...v));
+  if(l.some(v=>v<tol)||Math.abs(l[0]-l[2])>tol||Math.abs(l[1]-l[3])>tol)return null;
+  if(d.some((v,i)=>Math.abs((v[0]*d[(i+1)%4][0]+v[1]*d[(i+1)%4][1])/(l[i]*l[(i+1)%4]))>tol))return null;
+  if(Math.hypot(d[0][0]+d[2][0],d[0][1]+d[2][1])>tol||Math.hypot(d[1][0]+d[3][0],d[1][1]+d[3][1])>tol)return null;
+  return {center:[(r[0][0]+r[2][0])/2,(r[0][1]+r[2][1])/2],dir:d[0].map(v=>v/l[0]),width:l[0],length:l[1]};
+ }
+ function typeFor(h){
+  const key=n(h);if(types.has(key))return types.get(key);
+  const layer=add('IFCMATERIALLAYER',material+','+key+',$'),set=add('IFCMATERIALLAYERSET','('+layer+'),'+q('MEMO slab '+key+' m'));
+  const type=add('IFCSLABTYPE',[id('type-'+key),oh,q('MEMO floor '+key+' m'),'$','$','$','$','$','$','.FLOOR.'].join(','));
+  add('IFCRELASSOCIATESMATERIAL',[id('type-mat-'+key),oh,'$','$','('+type+')',set].join(','));
+  const rec={key,set,type,members:[]};types.set(key,rec);return rec;
+ }
+ const buildingRefs=[];
+ for(const b of buildings){
+  const bp=place(sp),br=add('IFCBUILDING',[id(b.id),oh,q(b.parking?'The Core':'Building '+b.name),'$','$',bp,'$','$','.ELEMENT.','$','$','$'].join(','));buildingRefs.push(br);
+  const levels=[];
+  const slabs=model.elements.filter(e=>e.type==='IFCSLAB'&&e.building===b.id);
+  const rawLevels=[...new Set([...Array.from({length:b.levels-(b.minLevel??0)},(_,i)=>i+(b.minLevel??0)),...slabs.map(e=>e.level)])].filter(Number.isInteger).sort((a,b)=>a-b);
+  for(const l of rawLevels){
+   const levelZ=l*12*FT,lp=place(bp,0,0,levelZ),lk=b.id+'-L'+l,lr=add('IFCBUILDINGSTOREY',[id(lk),oh,q(l<0?'Basement '+(-l):'Level '+(l+1)),'$','$',lp,'$','$','.ELEMENT.',n(levelZ)].join(','));levels.push(lr);const members=[];
+   for(const e of slabs.filter(e=>e.level===l)){
+    if(e.roof||e.component){stats.roofOrLanding+=(e.parts||[]).length;continue;}
+    for(const [i,p] of (e.parts||[]).entries()){
+     const key=e.id+'-part-'+i;
+     let outer,holes,rect,h,bottom;
+     try{
+      if(p.topPolygon||p.topHoles?.length||p.elevations?.length)throw Error('Non-prismatic or varying elevation');
+      h=p.height*FT;bottom=p.z*FT;
+      if(!Number.isFinite(h)||h<=tol||!Number.isFinite(bottom))throw Error('Invalid height/elevation');
+      outer=ring(p.polygon);holes=(p.holes||[]).map(ring);
+      rect=holes.length?null:rectangle(outer.r);
+     }catch(err){stats.skipped++;review.push({id:key,reason:err.message});continue;}
+     const anchor=rect?rect.center:outer.r[0];
+     let profile;
+     if(rect){
+      const dir=add('IFCDIRECTION','('+rect.dir.map(n).join(',')+')'),ax=add('IFCAXIS2PLACEMENT2D',pt(0,0)+','+dir);
+      profile=add('IFCRECTANGLEPROFILEDEF',".AREA.,$,"+ax+','+n(rect.width)+','+n(rect.length));stats.rectangles++;
+     }else{
+      const o=polyline(outer,true,anchor),hs=holes.map(r=>polyline(r,false,anchor));
+      profile=hs.length?add('IFCARBITRARYPROFILEDEFWITHVOIDS',".AREA.,$,"+o+',('+hs.join(',')+')'):add('IFCARBITRARYCLOSEDPROFILEDEF',".AREA.,$,"+o);
+      stats.polygons++;if(hs.length)stats.withOpenings++;
+     }
+     const pos=place(lp,anchor[0],anchor[1],bottom-levelZ),solid=add('IFCEXTRUDEDAREASOLID',[profile,origin,zdir,n(h)].join(',')),body=add('IFCSHAPEREPRESENTATION',ctx+",'Body','SweptSolid',("+solid+')'),shape=add('IFCPRODUCTDEFINITIONSHAPE','$,$,('+body+')');
+     const slab=add('IFCSLAB',[id(key),oh,q(key),q(e.role),'$',pos,shape,'$','.FLOOR.'].join(','));members.push(slab);
+     const t=typeFor(h);t.members.push(slab);
+     const usage=add('IFCMATERIALLAYERSETUSAGE',t.set+',.AXIS3.,.POSITIVE.,0.');
+     add('IFCRELASSOCIATESMATERIAL',[id(key+'-usage'),oh,'$','$','('+slab+')',usage].join(','));
+     const width=add('IFCQUANTITYLENGTH',"'Width',$,$,"+n(h)),qty=add('IFCELEMENTQUANTITY',[id(key+'-qty'),oh,q('BaseQuantities'),'$','$','('+width+')'].join(','));
+     add('IFCRELDEFINESBYPROPERTIES',[id(key+'-qty-rel'),oh,'$','$','('+slab+')',qty].join(','));stats.floors++;
+    }
+   }
+   if(members.length)add('IFCRELCONTAINEDINSPATIALSTRUCTURE',[id(lk+'-slabs'),oh,'$','$','('+members.join(',')+')',lr].join(','));
+  }
+  agg(b.id+'-levels',br,levels);
+ }
+ agg('site-buildings',site,buildingRefs);
+ for(const t of types.values())add('IFCRELDEFINESBYTYPE',[id('members-'+t.key),oh,'$','$','('+t.members.join(',')+')',t.type].join(','));
+ if(!stats.floors)throw Error('No supported horizontal floor parts in this selection');
+ const name='Superblock_'+scope+'_Revit_Floors_IFC2x3.ifc';
+ const data=["ISO-10303-21;","HEADER;","FILE_DESCRIPTION(('MEMO native floor import pilot'),'2;1');","FILE_NAME("+q(name)+","+q(now.toISOString())+",('MEMO Studio'),('MEMO Studio'),'MEMO Floor Export','MEMO Studio','');","FILE_SCHEMA(('IFC2X3'));","ENDSEC;","DATA;",...lines,"ENDSEC;","END-ISO-10303-21;",""].join('\n');
+ return {name,data,stats,review};
+}
+document.getElementById('exportIfc2x3Floors').onclick=()=>{
+ const scope=document.getElementById('ifcExportScope').value,status=document.getElementById('ifcExportStatus');
+ try{
+  const out=createNativeFloorIfc2x3(scope);
+  saveBim(out.name,out.data,'application/x-step');
+  status.textContent='IFC2x3 floors only: '+out.stats.floors+' floor parts; '+out.stats.skipped+' complex parts skipped; '+out.stats.roofOrLanding+' roof/landing or component parts excluded. '+(out.stats.withOpenings?'Opening profiles require Revit verification.':'')+' Full model remains in standard IFC.';
+  console.info('MEMO floor IFC2x3 export',out.stats,out.review);
+ }catch(e){status.textContent='IFC2x3 floor export failed: '+e.message;}
+};
+
 function createIfc(scope='all',revitFriendly=false){
  const exportBuildings=scope==='all'?bimBuildings:bimBuildings.filter(b=>b.id===scope);
  if(!exportBuildings.length)throw Error('No building found for IFC export: '+scope);
