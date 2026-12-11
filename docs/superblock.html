@@ -90,7 +90,9 @@ summary{font-size:12px;font-weight:600;cursor:pointer}.report-footer{font-size:9
 <div class="row"><label for="sectionLayer">Explore a layer</label><select id="sectionLayer"><option value="all">Whole section</option><option value="valley">Triplex valley · L1–3</option><option value="void">Column-supported open level · L4</option><option value="upper">All upper housing</option><option value="duplex">Roof duplexes</option><option value="apartments">Middle apartments</option><option value="parking">The Core + ramps + tunnel</option></select></div>
 <label class="check" style="margin-bottom:20px"><input id="sectionCut" type="checkbox"> Cut through the model to reveal interiors</label>
 <div class="program-key"><span><i style="background:#dca0bd"></i>Triplex homes</span><span><i style="background:#85ab7d"></i>Upper box units</span><span><i style="background:#91b6c9"></i>Upper L units</span><span><i style="background:#d99a4e"></i>Offices</span><span><i style="background:#888"></i>Cores</span><span><i style="background:#080808"></i>Cut structure</span></div><div id="proposalMetrics"></div><section class="report-section" id="parkingReport"></section>
-<div class="action-row"><button class="primary" onclick="document.getElementById('exportIfc').click()">Download IFC ↗</button><button onclick="document.getElementById('unitSchedule').open=!document.getElementById('unitSchedule').open">Unit schedule ↓</button></div>
+<div class="row" style="grid-template-columns:1fr 1fr"><label for="ifcExportScope">IFC export scope</label><select id="ifcExportScope"><option value="all">Entire superblock</option><option value="B1">Building A only</option><option value="B2">Building B only</option><option value="B3">Building C only</option><option value="B4">Building D only</option><option value="CORE">The Core only</option></select></div>
+<div class="sub" id="ifcExportStatus" role="status" aria-live="polite">Exports all levels of the selected building, in original site coordinates.</div>
+<div class="action-row" style="margin-bottom:8px"><button class="primary" style="grid-column:1/-1" onclick="document.getElementById('exportRevitIfc').click()">Download IFC for Revit (Beta) ↗</button><button onclick="document.getElementById('exportIfc').click()">Download standard IFC ↗</button><button onclick="document.getElementById('unitSchedule').open=!document.getElementById('unitSchedule').open">Unit schedule ↓</button></div><div class="sub" style="margin-bottom:18px">Revit beta adds slab types and material layers. Native editability depends on Revit's importer.</div>
 <section class="report-section"><div class="section-heading"><h3>Building schedule</h3><span>ALL FLOORS</span></div><div id="buildingSchedule"></div></section>
 <section class="report-section"><div class="section-heading"><h3>Area &amp; site balance</h3><span>SQUARE FEET</span></div><div id="areaSchedule"></div></section>
 <details id="unitSchedule" class="report-section"><summary>Complete unit area schedule</summary><p class="note">Courtyard wings contain triplexes on Levels 1–3. Outer wings contain duplexes on Levels 2–3 above open parking; the 12 remaining lower L-shaped corners are three-level retail premises. Retained upper positions have one roof duplex across their two highest levels, with apartments below. The two lowest upper tiers are removed to extend the open fourth-floor terraces.</p><div id="unitAreaRows" class="schedule-scroll"></div></details>
@@ -1989,7 +1991,10 @@ document.getElementById('exportJson').onclick=()=>saveBim('Superblock_geometry.j
 
 // Deterministic 128-bit IDs encoded using the IFC alphabet (22 characters).
 function bimGuid(key){let h=[2166136261,2246822519,3266489917,668265263];for(const c of 'MEMO-Superblock-'+key)h=h.map((v,i)=>Math.imul(v^c.charCodeAt(0),16777619+i*2)>>>0);let n=h.reduce((a,v)=>(a<<32n)|BigInt(v),0n),s='';const abc='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$';for(let i=0;i<22;i++){s=abc[Number(n&63n)]+s;n>>=6n;}return s;}
-function createIfc(revitFriendly=false){
+function createIfc(scope='all',revitFriendly=false){
+ const exportBuildings=scope==='all'?bimBuildings:bimBuildings.filter(b=>b.id===scope);
+ if(!exportBuildings.length)throw Error('No building found for IFC export: '+scope);
+ const exportFilename=scope==='all'?'Superblock_IFC_Base.ifc':`Superblock_${scope==='CORE'?'Core':'Building_'+exportBuildings[0].name}_IFC.ifc`;
  const lines=[],add=(type,args)=>{lines.push(`#${lines.length+1}=${type}(${args});`);return '#'+lines.length;},q=s=>"'"+String(s??'').replaceAll("'","''")+"'",id=k=>q(bimGuid(k)),num=n=>{if(!Number.isFinite(n))throw Error('Non-finite geometry');return Number(n).toFixed(9);};
  const pt=(x,y,z)=>add('IFCCARTESIANPOINT',`(${[x,y,z].filter(v=>v!==undefined).map(num).join(',')})`),zdir=add('IFCDIRECTION','(0.,0.,1.)'),xdir=add('IFCDIRECTION','(1.,0.,0.)'),axis=z=>add('IFCAXIS2PLACEMENT3D',`${pt(0,0,z)},${zdir},${xdir}`),origin=axis(0),place=(parent,z=0)=>add('IFCLOCALPLACEMENT',`${parent||'$'},${axis(z)}`);
  const context=add('IFCGEOMETRICREPRESENTATIONCONTEXT',`$,'Model',3,0.0000001,${origin},$`),units=add('IFCUNITASSIGNMENT',`(${add('IFCSIUNIT','*,.LENGTHUNIT.,$,.METRE.')},${add('IFCSIUNIT','*,.AREAUNIT.,$,.SQUARE_METRE.')},${add('IFCSIUNIT','*,.VOLUMEUNIT.,$,.CUBIC_METRE.')})`);
@@ -2054,7 +2059,7 @@ function createIfc(revitFriendly=false){
   return add('IFCPRODUCTDEFINITIONSHAPE',`$,$,(${body})`);
  }
  const dwellingGroups=new Map(),buildings=[];
- for(const b of bimBuildings){const bp=place(sp),building=add('IFCBUILDING',`${id(b.id)},$,${q(b.parking?'The Core':'Building '+b.name)},$,$,${bp},$,$,.ELEMENT.,$,$,$`);buildings.push(building);const storeys=[];
+ for(const b of exportBuildings){const bp=place(sp),building=add('IFCBUILDING',`${id(b.id)},$,${q(b.parking?'The Core':'Building '+b.name)},$,$,${bp},$,$,.ELEMENT.,$,$,$`);buildings.push(building);const storeys=[];
   for(let l=b.minLevel??0;l<b.levels;l++){
    const key=b.id+'-L'+(l+1),lp=place(bp,l*12*FT),st=add('IFCBUILDINGSTOREY',`${id(key)},$,${q(b.parking?(l===-1?'Level -1 - Tunnel and parking':'Level '+(l+1)+' - The Core parking'):'Level '+(l+1)+' - '+(l<3?'Triplex valley':l===3?'Open terraces':'Upper apartments'))},$,$,${lp},$,$,.ELEMENT.,${num(l*12*FT)}`);storeys.push(st);const spaces=[],elements=[];
    for(const e of sectionElements.filter(e=>e.parts.length&&e.building===b.id&&e.level===l)){
@@ -2095,11 +2100,29 @@ function createIfc(revitFriendly=false){
  }aggregate('site-buildings',site,buildings);
  for(const [key,members] of slabTypeMembers){add('IFCRELDEFINESBYTYPE',`${id(key+'-instances')},$,$,$,(${members.join(',')}),${slabTypes.get(key).type}`);}
  for(const [dwelling,members] of dwellingGroups){const zone=add('IFCZONE',`${id(dwelling)},$,${q(dwelling)},${q(dwelling.endsWith('-DUPLEX')?'One dwelling spanning two roof levels':'One dwelling spanning Levels 1-3')},${q(dwelling.endsWith('-DUPLEX')?'DUPLEX':'TRIPLEX')},$`);add('IFCRELASSIGNSTOGROUP',`${id(dwelling+'-members')},$,$,$,(${members.join(',')}),$,${zone}`);}
- return `ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('Schematic valley housing - structural transfer and egress unresolved'),'2;1');\nFILE_NAME('MEMO_Superblock_Valley.ifc','${new Date().toISOString()}',('MEMO Studio'),('MEMO Studio'),'MEMO Section Generator','MEMO Section Generator','');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n${lines.join('\n')}\nENDSEC;\nEND-ISO-10303-21;`;
+ return `ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('Schematic valley housing - structural transfer and egress unresolved'),'2;1');\nFILE_NAME('${exportFilename}','${new Date().toISOString()}',('MEMO Studio'),('MEMO Studio'),'MEMO Section Generator','MEMO Section Generator','');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n${lines.join('\n')}\nENDSEC;\nEND-ISO-10303-21;`;
 }
 
-document.getElementById('exportIfc').onclick=()=>{try{saveBim('Superblock_IFC_Base.ifc',createIfc(),'application/x-step');}catch(e){document.getElementById('bimInspect').textContent='Export failed: '+e.message;}};
-document.getElementById('exportRevitIfc').onclick=()=>{try{saveBim('Superblock_IFC_Revit_Beta.ifc',createIfc(true),'application/x-step');}catch(e){document.getElementById('bimInspect').textContent='Revit IFC export failed: '+e.message;}};
+document.getElementById('exportIfc').onclick=()=>{
+ const scope=document.getElementById('ifcExportScope').value,status=document.getElementById('ifcExportStatus');
+ try{
+  const b=bimBuildings.find(b=>b.id===scope);
+  const name=scope==='all'?'Superblock_IFC_Base.ifc':`Superblock_${scope==='CORE'?'Core':'Building_'+b?.name}_IFC.ifc`;
+  const data=createIfc(scope);
+  saveBim(name,data,'application/x-step');
+  status.textContent='Download started: '+name+' · '+(new Blob([data]).size/1e6).toFixed(1)+' MB';
+ }catch(e){status.textContent='Export failed: '+e.message;document.getElementById('bimInspect').textContent=status.textContent;}
+};
+document.getElementById('exportRevitIfc').onclick=()=>{
+ const scope=document.getElementById('ifcExportScope').value,status=document.getElementById('ifcExportStatus');
+ try{
+  const b=bimBuildings.find(b=>b.id===scope);
+  const name=scope==='all'?'Superblock_IFC_Revit_Beta.ifc':`Superblock_${scope==='CORE'?'Core':'Building_'+b?.name}_Revit_Beta.ifc`;
+  const data=createIfc(scope,true);
+  saveBim(name,data,'application/x-step');
+  status.textContent='Revit beta download started: '+name;
+ }catch(e){status.textContent='Revit IFC export failed: '+e.message;document.getElementById('bimInspect').textContent=status.textContent;}
+};
 
 function sync(){
   state.setback=+document.getElementById('setback').value;
