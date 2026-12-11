@@ -92,11 +92,11 @@ summary{font-size:12px;font-weight:600;cursor:pointer}.report-footer{font-size:9
 <div class="program-key"><span><i style="background:#dca0bd"></i>Triplex homes</span><span><i style="background:#85ab7d"></i>Upper box units</span><span><i style="background:#91b6c9"></i>Upper L units</span><span><i style="background:#d99a4e"></i>Offices</span><span><i style="background:#888"></i>Cores</span><span><i style="background:#080808"></i>Cut structure</span></div><div id="proposalMetrics"></div><section class="report-section" id="parkingReport"></section>
 <div class="row" style="grid-template-columns:1fr 1fr"><label for="ifcExportScope">IFC export scope</label><select id="ifcExportScope"><option value="all">Entire superblock</option><option value="B1">Building A only</option><option value="B2">Building B only</option><option value="B3">Building C only</option><option value="B4">Building D only</option><option value="CORE">The Core only</option></select></div>
 <div class="sub" id="ifcExportStatus" role="status" aria-live="polite">Exports all levels of the selected building, in original site coordinates.</div>
-<div class="action-row" style="margin-bottom:8px"><button id="exportCleanRevitIfc" class="primary" style="grid-column:1/-1" title="Clean editable BIM option: union slabs and plumb eligible walls; geometry adjustments reported">Download Clean Revit BIM · IFC2x3 ↗</button><button id="exportIfc2x3Floors" class="primary" style="grid-column:1/-1" title="Full IFC2x3 model with shared levels and native-element candidates">Download Exact Revit IFC2x3 ↗</button><button class="primary" style="grid-column:1/-1" onclick="document.getElementById('exportRevitIfc').click()">Download IFC for Revit (Beta) ↗</button><button onclick="document.getElementById('exportIfc').click()">Download standard IFC ↗</button><button onclick="document.getElementById('unitSchedule').open=!document.getElementById('unitSchedule').open">Unit schedule ↓</button></div><div class="sub" style="margin-bottom:18px">Clean BIM merges coplanar slabs and simplifies eligible walls; V-section side faces may change. Exact IFC2x3 preserves source solids. Both include a JSON report. Native editing depends on Revit import.</div>
+<div class="action-row" style="margin-bottom:8px"><button id="memoRvtOpen" style="grid-column:1/-1">Native RVT research · SDK v0.3 ↗</button><button id="exportCleanRevitIfc" class="primary" style="grid-column:1/-1" title="Clean editable BIM option: union slabs and plumb eligible walls; geometry adjustments reported">Download Clean Revit BIM · IFC2x3 ↗</button><button id="exportIfc2x3Floors" class="primary" style="grid-column:1/-1" title="Full IFC2x3 model with shared levels and native-element candidates">Download Exact Revit IFC2x3 ↗</button><button class="primary" style="grid-column:1/-1" onclick="document.getElementById('exportRevitIfc').click()">Download IFC for Revit (Beta) ↗</button><button onclick="document.getElementById('exportIfc').click()">Download standard IFC ↗</button><button onclick="document.getElementById('unitSchedule').open=!document.getElementById('unitSchedule').open">Unit schedule ↓</button></div><div class="sub" style="margin-bottom:18px">Clean BIM merges coplanar slabs and simplifies eligible walls; V-section side faces may change. Exact IFC2x3 preserves source solids. Both include a JSON report. Native editing depends on Revit import.</div>
 <section class="report-section"><div class="section-heading"><h3>Building schedule</h3><span>ALL FLOORS</span></div><div id="buildingSchedule"></div></section>
 <section class="report-section"><div class="section-heading"><h3>Area &amp; site balance</h3><span>SQUARE FEET</span></div><div id="areaSchedule"></div></section>
 <details id="unitSchedule" class="report-section"><summary>Complete unit area schedule</summary><p class="note">Courtyard wings contain triplexes on Levels 1–3. Outer wings contain duplexes on Levels 2–3 above open parking; the 12 remaining lower L-shaped corners are three-level retail premises. Retained upper positions have one roof duplex across their two highest levels, with apartments below. The two lowest upper tiers are removed to extend the open fourth-floor terraces.</p><div id="unitAreaRows" class="schedule-scroll"></div></details>
-<details class="report-section model-controls"><summary>Model controls &amp; export</summary>
+<details id="memoRvtLab" class="report-section"><summary>Native RVT research · SDK v0.3</summary><p class="note">Experimental storage writer. Original template elements remain unchanged. Superblock RVT authoring is not implemented.</p><label>Native RVT template <input id="memoRvtTemplate" type="file" accept=".rvt"></label><div class="buttons"><button id="memoRvtInspect">Inspect RVT</button><button id="memoRvtRewrite">Rewrite template (storage test)</button></div><label>Edited / control RVT <input id="memoRvtVariant" type="file" accept=".rvt"></label><div class="buttons"><button id="memoRvtCompare">Compare RVT streams</button><button id="memoStairSource">Export Superblock stair data</button></div><pre id="memoRvtStatus" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;font-size:11px" aria-live="polite">Files are processed locally, not uploaded. Original template is never modified.</pre></details><details class="report-section model-controls"><summary>Model controls &amp; export</summary>
   <h2>Superblock · IFC Base</h2>
 <div class="sub">Four residential rings plus The Core. A lowered stepped roof above three-level triplex family homes, one open level, four apartment floors. The central corners now join The Core. The seven-foot circulation band is a three-storey valley below and a 12-foot open ring with access galleries above.</div>
   <section class="section">
@@ -2363,6 +2363,55 @@ function createCompleteIfc2x3(scope='all', model={buildings:bimBuildings,element
  return {name,data,stats:{...counts,byCategory,unexportedParts:counts.sourceParts-counts.exportedParts}};
 }
 
+
+
+/* Independent CFB storage research; never edits Revit element records. */
+function memoRvtRead(input){
+ const b=new Uint8Array(input),d=new DataView(b.buffer),END=0xfffffffe,FREE=0xffffffff;
+ const u=o=>d.getUint32(o,true),h=o=>d.getUint16(o,true);
+ if(b.length<512||[208,207,17,224,161,177,26,225].some((v,i)=>b[i]!==v))throw Error('Not a CFB document');
+ const size=2**h(30),version=h(26),cutoff=u(56),max=b.length/size-1;
+ if(![512,4096].includes(size)||![3,4].includes(version)||h(32)!==6||b.length%size)throw Error('Unsupported CFB layout');
+ function sector(i){if(i<0||i>=max)throw Error('Invalid sector');return b.subarray((i+1)*size,(i+2)*size);}
+ function ints(a){const v=new DataView(a.buffer,a.byteOffset,a.byteLength);return Array.from({length:a.length/4},(_,i)=>v.getUint32(4*i,true));}
+ const ids=Array.from({length:109},(_,i)=>u(76+4*i)),nf=u(44),ndf=u(72),seen=new Set();let df=u(68);
+ if(nf>max||ndf>max)throw Error('Invalid FAT length');
+ for(let i=0;i<ndf;i++){if(seen.has(df))throw Error('DIFAT cycle');seen.add(df);const a=ints(sector(df));ids.push(...a.slice(0,-1));df=a.at(-1);}
+ const fats=ids.filter(i=>i<0xfffffffa).slice(0,nf);if(fats.length!==nf||new Set(fats).size!==nf)throw Error('Invalid FAT');
+ const fat=fats.flatMap(i=>ints(sector(i)));
+ function chain(i,t,limit=max){const a=[],s=new Set();while(i!==END){if(i===FREE&&!a.length)break;if(i>=t.length||s.has(i)||a.length>=limit)throw Error('Invalid chain');s.add(i);a.push(i);i=t[i];}return a;}
+ function read(a,fn,n){const out=new Uint8Array(a.length*n);a.forEach((id,i)=>out.set(fn(id),i*n));return out;}
+ const dir=read(chain(u(48),fat),sector,size),dv=new DataView(dir.buffer),entries=[];
+ for(let o=0;o<dir.length;o+=128){const n=dv.getUint16(o+64,true),type=dir[o+66];if(type&&(n<2||n>64||n%2))throw Error('Invalid name');let name='';for(let j=0;j<n-2;j+=2)name+=String.fromCharCode(dv.getUint16(o+j,true));const length=dv.getUint32(o+120,true)+(version===3?0:dv.getUint32(o+124,true)*4294967296);if(type&&length>b.length)throw Error('Invalid stream size');entries.push({name,type,length,left:dv.getUint32(o+68,true),right:dv.getUint32(o+72,true),child:dv.getUint32(o+76,true),start:dv.getUint32(o+116,true)});}
+ const root=entries[0];if(root?.type!==5)throw Error('Missing root');const md=read(chain(root.start,fat),sector,size).subarray(0,root.length),mf=u(64)?ints(read(chain(u(60),fat),sector,size)):[],streams=new Map(),visited=new Set();
+ function walk(i,p='',depth=0){if(i===FREE)return;if(i>=entries.length||visited.has(i)||depth>256)throw Error('Invalid directory tree');visited.add(i);const e=entries[i];walk(e.left,p,depth+1);if(e.type===2){if(streams.has(p+e.name))throw Error('Duplicate name');streams.set(p+e.name,e);}else if(e.type===1)walk(e.child,p+e.name+'/',depth+1);walk(e.right,p,depth+1);}
+ walk(root.child);
+ function stream(path){const e=streams.get(path);if(!e)throw Error('Missing stream');if(!e.length)return new Uint8Array();const small=e.length<cutoff,unit=small?64:size,a=chain(e.start,small?mf:fat,small?mf.length:max);const out=read(a,small?(i)=>{if((i+1)*64>md.length)throw Error('Invalid mini sector');return md.subarray(i*64,(i+1)*64);}:sector,unit);if(out.length<e.length)throw Error('Truncated stream');return out.subarray(0,e.length);}
+ return {b,size,cutoff,fat,fats,sector,chain,streams,stream,dir};
+}
+function memoRvtEqual(a,b){return a.length===b.length&&a.every((x,i)=>x===b[i]);}
+function memoRvtCompare(a,b){return [...new Set([...a.streams.keys(),...b.streams.keys()])].sort().map(path=>{const x=a.streams.get(path),y=b.streams.get(path);return {path,beforeBytes:x?.length??null,afterBytes:y?.length??null,status:!x?'added':!y?'removed':memoRvtEqual(a.stream(path),b.stream(path))?'unchanged':'changed'};});}
+function memoRvtRewrite(input){
+ const a=memoRvtRead(input),t=[...a.streams].filter(([p,e])=>p.startsWith('Partitions/')&&e.length>=a.cutoff).sort((x,y)=>y[1].length-x[1].length)[0];if(!t)throw Error('No regular model partition');
+ const [path,e]=t,old=a.chain(e.start,a.fat);if(old.length<4||old.some(i=>a.fats.includes(i)))throw Error('Cannot safely relocate partition');
+ const next=[old[0],...old.slice(1,-1).reverse(),old.at(-1)],out=new Uint8Array(a.b),d=new DataView(out.buffer),per=a.size/4;
+ old.forEach((id,i)=>out.set(a.sector(id),(next[i]+1)*a.size));next.forEach((id,i)=>{const f=a.fats[Math.floor(id/per)];if(f===undefined)throw Error('Missing FAT');d.setUint32((f+1)*a.size+(id%per)*4,next[i+1]??0xfffffffe,true);});
+ const b=memoRvtRead(out),comparison=memoRvtCompare(a,b);if(comparison.some(x=>x.status!=='unchanged')||!memoRvtEqual(a.dir,b.dir)||memoRvtEqual(a.b,out))throw Error('Storage verification failed');
+ return {out,report:{operation:'Storage relocation only; original model unchanged',stream:path,sectorsRelocated:old.filter((x,i)=>x!==next[i]).length,streamsVerified:comparison.length,allLogicalStreamsIdentical:true,directoryIdentical:true,nativeStairsCreated:0,revitOpenTest:'not performed for this download'}};
+}
+function memoStairSource(elements,scope){return {format:'MEMO stair source geometry v1',units:'feet',axes:'source XY, Z up',scope,nativeRvtCreated:false,notice:'Source geometry only; native stair assembly and dimensions not validated',elements:elements.filter(e=>(scope==='all'||e.building===scope)&&(/IFCSTAIR/i.test(e.type)||/stair.*landing|landing.*stair/i.test(e.role||'')||/landing/i.test(e.id||'')&&e.type==='IFCSLAB')).map(e=>({id:e.id,building:e.building,levelIndex:e.level,type:e.type,role:e.role??null,pieceId:e.piece?.id??e.pieceId??null,treadFt:Number.isFinite(e.tread)?e.tread:null,riserFt:Number.isFinite(e.riser)?e.riser:null,parts:e.parts}))};}
+
+
+document.getElementById('memoRvtOpen').onclick=()=>{const d=document.getElementById('memoRvtLab');d.open=true;d.scrollIntoView({behavior:'smooth',block:'start'});};
+{
+ const $=id=>document.getElementById(id),status=$('memoRvtStatus');
+ const load=async id=>{const f=$(id).files[0];if(!f)throw Error('Select an RVT first');if(f.size>200*1024*1024)throw Error('200 MB research limit');return {name:f.name,bytes:new Uint8Array(await f.arrayBuffer())};};
+ const run=(id,fn)=>{$(id).onclick=async()=>{const b=$(id);b.disabled=true;try{status.textContent='Processing locally…';await fn();}catch(e){status.textContent='Error: '+e.message;}finally{b.disabled=false;}};};
+ run('memoRvtInspect',async()=>{const f=await load('memoRvtTemplate'),r=memoRvtRead(f.bytes);status.textContent=JSON.stringify({file:f.name,sectorBytes:r.size,streams:[...r.streams].map(([path,e])=>({path,bytes:e.length})),nativeElementDecoding:false},null,2);});
+ run('memoRvtRewrite',async()=>{const f=await load('memoRvtTemplate'),r=memoRvtRewrite(f.bytes);saveBim(f.name.replace(/\.rvt$/i,'')+'_MEMO_Storage_Test.rvt',r.out,'application/octet-stream');status.textContent=JSON.stringify(r.report,null,2);});
+ run('memoRvtCompare',async()=>{const a=await load('memoRvtTemplate'),b=await load('memoRvtVariant'),r={baseline:a.name,variant:b.name,streams:memoRvtCompare(memoRvtRead(a.bytes),memoRvtRead(b.bytes)),notice:'Changed streams do not identify individual parameter records.'};saveBim('MEMO_RVT_Comparison.json',JSON.stringify(r,null,2),'application/json');status.textContent=JSON.stringify(r,null,2);});
+ run('memoStairSource',async()=>{const scope=$('ifcExportScope').value,r=memoStairSource(sectionElements,scope);saveBim('Superblock_'+scope+'_Stair_Source.json',JSON.stringify(r,null,2),'application/json');status.textContent='Exported '+r.elements.length+' source flight / landing elements. Native RVT authoring not implemented.';});
+}
 
 document.getElementById('exportCleanRevitIfc').onclick=()=>{
  const scope=document.getElementById('ifcExportScope').value,status=document.getElementById('ifcExportStatus');
