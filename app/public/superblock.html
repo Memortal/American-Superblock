@@ -96,7 +96,7 @@ summary{font-size:12px;font-weight:600;cursor:pointer}.report-footer{font-size:9
 <section class="report-section"><div class="section-heading"><h3>Building schedule</h3><span>ALL FLOORS</span></div><div id="buildingSchedule"></div></section>
 <section class="report-section"><div class="section-heading"><h3>Area &amp; site balance</h3><span>SQUARE FEET</span></div><div id="areaSchedule"></div></section>
 <details id="unitSchedule" class="report-section"><summary>Complete unit area schedule</summary><p class="note">Courtyard wings contain triplexes on Levels 1–3. Outer wings contain duplexes on Levels 2–3 above open parking; the 12 remaining lower L-shaped corners are three-level retail premises. Retained upper positions have one roof duplex across their two highest levels, with apartments below. The two lowest upper tiers are removed to extend the open fourth-floor terraces.</p><div id="unitAreaRows" class="schedule-scroll"></div></details>
-<details id="memoNativeBlockPanel" class="report-section"><summary>Native Revit block export · v1.9 experimental</summary><p class="note">Uses MEMO's independent Python authoring engine on this computer. No Revit add-in or Autodesk cloud. Export is partial: supported paired stairs and straight walls only. Other elements remain in the source JSON and IFC fallback. Stair dimensions may be regularized.</p><p class="note">Choose a single block in IFC export scope above. Start the MEMO authoring bridge at 127.0.0.1:8765 first, or download a portable export job.</p><label><input id="memoNativePlumb" type="checkbox"> Allow plumb wall approximation of V-deformed rectangular walls (reported)</label><div class="buttons"><button id="memoNativeHealth" type="button">Check authoring engine</button><button id="memoNativeJob" type="button">Download block authoring job</button><button id="memoNativeRun" type="button" class="primary">Generate native RVT package (experimental)</button></div><p id="memoNativeStatus" role="status" aria-live="polite" class="note">Engine not checked. No file uploaded to a remote service.</p><a id="memoNativeDownload" hidden style="display:none;font-weight:bold;text-decoration:underline;padding:8px">Download RVT + coverage report (.zip)</a></details><details id="memoRvtLab" class="report-section"><summary>Native RVT research · SDK v0.5.1</summary><p class="note">Experimental storage writer. Original template elements remain unchanged. Superblock RVT authoring is not implemented.</p><label>Native RVT template <input id="memoRvtTemplate" type="file" accept=".rvt"></label><div class="buttons"><button id="memoRvtInspect">Inspect RVT</button><button id="memoRvtRewrite">Rewrite template (storage test)</button></div><p class="note"><b>v0.5 reference validation:</b> storage relocation and exact one-bit control opened in Revit (user confirmed). Label editing and full recompression were rejected. Native element creation remains blocked.</p><div class="buttons"><button id="memoRvtOneBit" type="button" class="primary">Prepare validated RVT download</button></div><p id="memoRvtDownloadHelp" role="status" aria-live="polite" class="note">Select the original StairSamples.rvt or the validated MEMO_RVT_One_Bit_Control.rvt above.</p><a id="memoRvtDownloadLink" download="MEMO_RVT_One_Bit_Control.rvt" hidden style="display:none;padding:12px;border:1px solid currentColor;border-radius:6px;text-decoration:underline;font-weight:bold">Download validated RVT (.rvt)</a><p class="note">Requires the exact original StairSamples.rvt or the successful one-bit control. This reproduces the tested file; it does not contain newly generated Superblock geometry. No template is uploaded or modified.</p><label>Edited / control RVT <input id="memoRvtVariant" type="file" accept=".rvt"></label><div class="buttons"><button id="memoRvtCompare">Compare RVT streams</button><button id="memoStairSource">Export Superblock stair data</button></div><pre id="memoRvtStatus" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;font-size:11px" aria-live="polite">Files are processed locally, not uploaded. Original template is never modified.</pre></details><details class="report-section model-controls"><summary>Model controls &amp; export</summary>
+<details id="memoNativeBlockPanel" class="report-section"><summary>Revit block package · v2.0 hybrid experimental</summary><p class="note">Uses MEMO's independent Python authoring engine on this computer. No Revit add-in or Autodesk cloud. Native stairs and supported straight walls plus an aligned IFC of remaining geometry. IFC elements are not guaranteed native. Stair dimensions may be regularized.</p><p class="note">Choose a single block in IFC export scope above. Start the MEMO authoring bridge at 127.0.0.1:8765 first, or download a portable export job.</p><label><input id="memoNativePlumb" type="checkbox"> Allow plumb wall approximation of V-deformed rectangular walls (reported)</label><div class="buttons"><button id="memoNativeHealth" type="button">Check authoring engine</button><button id="memoNativeJob" type="button">Download block authoring job</button><button id="memoNativeRun" type="button" class="primary">Generate RVT + remaining IFC package</button></div><p id="memoNativeStatus" role="status" aria-live="polite" class="note">Engine not checked. No file uploaded to a remote service.</p><a id="memoNativeDownload" hidden style="display:none;font-weight:bold;text-decoration:underline;padding:8px">Download coordinated Revit package (.zip)</a></details><details id="memoRvtLab" class="report-section"><summary>Native RVT research · SDK v0.5.1</summary><p class="note">Experimental storage writer. Original template elements remain unchanged. Superblock RVT authoring is not implemented.</p><label>Native RVT template <input id="memoRvtTemplate" type="file" accept=".rvt"></label><div class="buttons"><button id="memoRvtInspect">Inspect RVT</button><button id="memoRvtRewrite">Rewrite template (storage test)</button></div><p class="note"><b>v0.5 reference validation:</b> storage relocation and exact one-bit control opened in Revit (user confirmed). Label editing and full recompression were rejected. Native element creation remains blocked.</p><div class="buttons"><button id="memoRvtOneBit" type="button" class="primary">Prepare validated RVT download</button></div><p id="memoRvtDownloadHelp" role="status" aria-live="polite" class="note">Select the original StairSamples.rvt or the validated MEMO_RVT_One_Bit_Control.rvt above.</p><a id="memoRvtDownloadLink" download="MEMO_RVT_One_Bit_Control.rvt" hidden style="display:none;padding:12px;border:1px solid currentColor;border-radius:6px;text-decoration:underline;font-weight:bold">Download validated RVT (.rvt)</a><p class="note">Requires the exact original StairSamples.rvt or the successful one-bit control. This reproduces the tested file; it does not contain newly generated Superblock geometry. No template is uploaded or modified.</p><label>Edited / control RVT <input id="memoRvtVariant" type="file" accept=".rvt"></label><div class="buttons"><button id="memoRvtCompare">Compare RVT streams</button><button id="memoStairSource">Export Superblock stair data</button></div><pre id="memoRvtStatus" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;font-size:11px" aria-live="polite">Files are processed locally, not uploaded. Original template is never modified.</pre></details><details class="report-section model-controls"><summary>Model controls &amp; export</summary>
   <h2>Superblock · IFC Base</h2>
 <div class="sub">Four residential rings plus The Core. A lowered stepped roof above three-level triplex family homes, one open level, four apartment floors. The central corners now join The Core. The seven-foot circulation band is a three-storey valley below and a 12-foot open ring with access galleries above.</div>
   <section class="section">
@@ -2118,7 +2118,7 @@ function prepareCleanRevitModel(model,clip,scope='all'){
  return {model:{...model,elements},stats};
 }
 
-function createCompleteIfc2x3(scope='all', model={buildings:bimBuildings,elements:sectionElements}, now=new Date(), meshFn=loftMesh){
+function createCompleteIfc2x3(scope='all', model={buildings:bimBuildings,elements:sectionElements}, now=new Date(), meshFn=loftMesh,axisY=-1){
  const buildings=model.buildings.filter(b=>scope==='all'||b.id===scope);
  if(!buildings.length)throw Error('No building selected');
  const lines=[],add=(t,a)=>{lines.push('#'+(lines.length+1)+'='+t+'('+a+');');return '#'+lines.length;};
@@ -2136,7 +2136,7 @@ function createCompleteIfc2x3(scope='all', model={buildings:bimBuildings,element
  const tol=1e-6;
  function ring(raw){
   if(!Array.isArray(raw)||raw.length<3||!raw.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))throw Error('Invalid profile');
-  let r=raw.map(p=>[p[0]*FT,-p[1]*FT]);
+  let r=raw.map(p=>[p[0]*FT,axisY*p[1]*FT]);
   const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
   if(dist(r[0],r.at(-1))<tol)r.pop();
   if(r.length<3||r.some((p,i)=>dist(p,r[(i+1)%r.length])<tol))throw Error('Degenerate profile edge');
@@ -2217,9 +2217,9 @@ function createCompleteIfc2x3(scope='all', model={buildings:bimBuildings,element
    });
   }else m=meshFn(THREE,p);
   if(!m.vertices.length||!m.faces.length)throw Error('Empty mesh');
-  const refs=m.vertices.map(v=>pt(v[0]*FT,-v[1]*FT,v[2]*FT-z));
+  const refs=m.vertices.map(v=>pt(v[0]*FT,axisY*v[1]*FT,v[2]*FT-z));
   const faces=m.faces.map(f=>{
-   const loop=add('IFCPOLYLOOP','('+f.slice().reverse().map(i=>refs[i]).join(',')+')');
+   const loop=add('IFCPOLYLOOP','('+(axisY<0?f.slice().reverse():f).map(i=>refs[i]).join(',')+')');
    return add('IFCFACE','('+add('IFCFACEOUTERBOUND',loop+',.T.')+')');
   });
   return {ref:add('IFCFACETEDBREP',add('IFCCLOSEDSHELL','('+faces.join(',')+')')),kind:'Brep'};
@@ -2227,7 +2227,7 @@ function createCompleteIfc2x3(scope='all', model={buildings:bimBuildings,element
  function genericSolid(c,z){
   const p=c.p;
   if(c.variable||!c.uniform)return brep(p,z);
-  const anchor=c.outer.r[0],pr=profileFor(c.outer,c.holes,anchor),dx=c.d[0]*FT,dy=-c.d[1]*FT,h=p.height*FT,len=Math.hypot(dx,dy,h);
+  const anchor=c.outer.r[0],pr=profileFor(c.outer,c.holes,anchor),dx=c.d[0]*FT,dy=axisY*c.d[1]*FT,h=p.height*FT,len=Math.hypot(dx,dy,h);
   const dir=c.vertical?zdir:vec(dx/len,dy/len,h/len);
   return {ref:swept(pr,len,axis(anchor[0],anchor[1],p.z*FT-z),dir),kind:'SweptSolid'};
  }
@@ -2423,6 +2423,50 @@ async function memoRvtOneBitControl(input,hash=memoRvtSha256){
 }
 
 /* MEMO v1.9: scoped live-model bridge. No claim of full native conversion. */
+
+function memoResidual(job,report){
+ if(report.scope!==job.scope||report.engine_version!=='2.0'||report.native_axes!=='source XY, Z up')throw Error('Unexpected report');
+ const rows=new Map(report.coverage.map(r=>[r.id,r]));if(rows.size!==job.elements.length)throw Error('Incomplete coverage');
+ let omitted=0;const elements=[];
+ for(const e of job.elements){const r=rows.get(e.id);if(!r||r.type!==e.type)throw Error('Coverage mismatch '+e.id);
+ if(r.state==='native_approximate_stair'){omitted+=e.parts.length;continue;}
+ const indices=r.wall_part_indices;
+ if(!Array.isArray(indices)||indices.some(i=>!Number.isInteger(i)||i<0||i>=e.parts.length)||new Set(indices).size!==indices.length||indices.length!==r.wall_parts_written)throw Error('Invalid part coverage');
+ const done=new Set(indices);omitted+=done.size;
+ if(!done.size)elements.push(e);else e.parts.forEach((p,i)=>{if(!done.has(i))elements.push({...e,id:e.id+'-remaining-'+i,sourceIds:[e.id],parts:[p]});});}
+ return {elements,omitted,sourceParts:job.elements.reduce((n,e)=>n+e.parts.length,0)};
+}
+function memoCRC(b){let c=0xffffffff;for(const x of b){c^=x;for(let j=0;j<8;j++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;}
+function memoZipDir(b){
+ const d=new DataView(b.buffer,b.byteOffset,b.byteLength);let end=b.length-22;
+ if(end<0||d.getUint32(end,true)!==0x06054b50||d.getUint16(end+20,true)||d.getUint16(end+4,true)||d.getUint16(end+6,true))throw Error('Unsupported ZIP');
+ const count=d.getUint16(end+10,true),start=d.getUint32(end+16,true),size=d.getUint32(end+12,true);
+ if(count>=65535||start+size!==end||d.getUint16(end+8,true)!==count)throw Error('Invalid ZIP directory');
+ const entries=new Map();let p=start;
+ for(let i=0;i<count;i++){if(p+46>end||d.getUint32(p,true)!==0x02014b50)throw Error('Invalid ZIP entry');const n=d.getUint16(p+28,true),next=p+46+n+d.getUint16(p+30,true)+d.getUint16(p+32,true);if(next>end)throw Error('Truncated directory');const name=new TextDecoder().decode(b.subarray(p+46,p+46+n));if(entries.has(name))throw Error('Duplicate entry');entries.set(name,{method:d.getUint16(p+10,true),crc:d.getUint32(p+16,true),size:d.getUint32(p+20,true),offset:d.getUint32(p+42,true)});p=next;}
+ if(p!==end)throw Error('Directory size mismatch');return {d,count,start,end,entries};
+}
+function memoReadReport(b){
+ const {d,start,entries}=memoZipDir(b),e=entries.get('coverage_report.json');
+ if(!e||e.method!==0||e.offset+30>start||d.getUint32(e.offset,true)!==0x04034b50)throw Error('Stored coverage report missing');
+ const p=e.offset+30+d.getUint16(e.offset+26,true)+d.getUint16(e.offset+28,true),x=b.subarray(p,p+e.size);
+ if(p+e.size>start||memoCRC(x)!==e.crc)throw Error('Invalid coverage report');return JSON.parse(new TextDecoder().decode(x));
+}
+function memoZipAppend(b,files){
+ const z=memoZipDir(b),locals=[],central=[];let offset=z.start;
+ for(const [name,content] of files){
+ if(z.entries.has(name)||!(/^[A-Za-z0-9_.-]+$/).test(name))throw Error('Invalid ZIP name');
+ const n=new TextEncoder().encode(name),x=new TextEncoder().encode(content),crc=memoCRC(x),l=new Uint8Array(30+n.length),c=new Uint8Array(46+n.length),ld=new DataView(l.buffer),cd=new DataView(c.buffer);
+ ld.setUint32(0,0x04034b50,true);ld.setUint16(4,20,true);ld.setUint32(14,crc,true);ld.setUint32(18,x.length,true);ld.setUint32(22,x.length,true);ld.setUint16(26,n.length,true);l.set(n,30);
+ cd.setUint32(0,0x02014b50,true);cd.setUint16(4,20,true);cd.setUint16(6,20,true);cd.setUint32(16,crc,true);cd.setUint32(20,x.length,true);cd.setUint32(24,x.length,true);cd.setUint16(28,n.length,true);cd.setUint32(42,offset,true);c.set(n,46);
+ locals.push(l,x);central.push(c);offset+=l.length+x.length;z.entries.set(name,{});
+ }
+ const cs=z.end-z.start+central.reduce((n,b)=>n+b.length,0),count=z.count+files.length;
+ if(offset+cs+22>=0xffffffff||count>=65535)throw Error('ZIP32 limit');
+ const e=new Uint8Array(22),ed=new DataView(e.buffer);ed.setUint32(0,0x06054b50,true);ed.setUint16(8,count,true);ed.setUint16(10,count,true);ed.setUint32(12,cs,true);ed.setUint32(16,offset,true);
+ const chunks=[b.subarray(0,z.start),...locals,b.subarray(z.start,z.end),...central,e],out=new Uint8Array(chunks.reduce((n,b)=>n+b.length,0));let pos=0;for(const c of chunks){out.set(c,pos);pos+=c.length;}return out;
+}
+
 function memoNativeBlockJob(data,scope,plumbWalls=false){
  if(!['B1','B2','B3','B4','CORE'].includes(scope))throw Error('Select a single block in IFC export scope first.');
  if(data.units!=='feet')throw Error('Expected feet.');
@@ -2437,8 +2481,9 @@ function memoNativeBlockJob(data,scope,plumbWalls=false){
  function clear(){if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;const a=el('memoNativeDownload');a.hidden=true;a.style.display='none';a.removeAttribute('href');}
  el('ifcExportScope').addEventListener('change',clear);el('memoNativePlumb').addEventListener('change',clear);
  el('memoNativeJob').onclick=()=>{try{const j=job();saveBim('Superblock_'+j.scope+'_Native_Job.json',JSON.stringify(j),'application/json');status.textContent='Saved '+j.elements.length+' scoped source elements. This is an authoring job, not an RVT.';}catch(e){status.textContent=e.message;}};
- el('memoNativeHealth').onclick=async()=>{try{const r=await fetch(url+'/health',{cache:'no-store',signal:AbortSignal.timeout(5000)});if(!r.ok)throw Error('Engine returned '+r.status);const h=await r.json();if(h.version!=='1.9')throw Error('Expected authoring engine v1.9');status.textContent='Independent authoring engine v1.9 ready. Partial native export only.';}catch(e){status.textContent='Local engine unavailable. Start serve.py or download the block authoring job. '+e.message;}};
- el('memoNativeRun').onclick=async()=>{const b=el('memoNativeRun');b.disabled=true;clear();try{const j=job();status.textContent='Generating experimental native RVT for '+j.scope+' ('+j.elements.length+' source elements). The independent local service is processing the current model.';const r=await fetch(url+'/export',{method:'POST',headers:{'Content-Type':'application/json','X-Memo-Export':'1'},body:JSON.stringify(j)});if(!r.ok){let m='Export failed ('+r.status+')';try{m=(await r.json()).error||m;}catch{}throw Error(m);}if(!r.headers.get('Content-Type')?.includes('application/zip'))throw Error('Unexpected response; no RVT package saved.');const blob=await r.blob();objectUrl=URL.createObjectURL(blob);const a=el('memoNativeDownload');a.href=objectUrl;a.download='Superblock_'+j.scope+'_Native_EXPERIMENTAL.zip';a.hidden=false;a.style.display='block';status.textContent='Experimental package ready. Open the coverage report first; unsupported elements are not native and Revit opening is not yet verified.';}catch(e){status.textContent='Native export unavailable: '+e.message+'. Use the authoring job or existing IFC exporter.';}finally{b.disabled=false;}};
+ el('memoNativeHealth').onclick=async()=>{try{const r=await fetch(url+'/health',{cache:'no-store',signal:AbortSignal.timeout(5000)});if(!r.ok)throw Error('Engine returned '+r.status);const h=await r.json();if(h.version!=='2.0')throw Error('Expected authoring engine v2.0');status.textContent='Independent engine v2.0 ready. Hybrid export, not fully native.';}catch(e){status.textContent='Local engine unavailable. Start serve.py or download the block authoring job. '+e.message;}};
+ el('memoNativeRun').onclick=async()=>{const b=el('memoNativeRun');b.disabled=true;clear();try{const j=job();status.textContent='Authoring native stairs and walls for '+j.scope+'…';const r=await fetch(url+'/export',{method:'POST',headers:{'Content-Type':'application/json','X-Memo-Export':'1'},body:JSON.stringify(j)});if(!r.ok){let m='Export failed ('+r.status+')';try{m=(await r.json()).error||m;}catch{}throw Error(m);}if(!r.headers.get('Content-Type')?.includes('application/zip'))throw Error('Unexpected response');const native=new Uint8Array(await r.arrayBuffer()),report=memoReadReport(native),res=memoResidual(j,report);status.textContent='Building aligned IFC for remaining geometry…';const files=[];let stats={sourceParts:0,exportedParts:0,errors:[],unexportedParts:0};if(res.elements.length){const out=createCompleteIfc2x3(j.scope,{buildings:j.buildings,elements:res.elements},new Date(),loftMesh,1);files.push(['Superblock_'+j.scope+'_Remaining_Aligned.ifc',out.data]);stats=out.stats;}const combined={status:'EXPERIMENTAL_HYBRID_NOT_FULL_NATIVE',scope:j.scope,coordinateConvention:'Source XY, Z up; IFC metres and RVT feet',sourceParts:res.sourceParts,nativeSourcePartsExcluded:res.omitted,remainingIfc:stats,completeNative:false,revitValidated:false,missingParts:res.sourceParts-res.omitted-stats.exportedParts};files.push(['package_report.json',JSON.stringify(combined,null,2)]);const zip=memoZipAppend(native,files);objectUrl=URL.createObjectURL(new Blob([zip],{type:'application/zip'}));const a=el('memoNativeDownload');a.href=objectUrl;a.download='Superblock_'+j.scope+'_Revit_Hybrid_EXPERIMENTAL.zip';a.hidden=false;a.style.display='block';status.textContent='Hybrid package ready: '+res.omitted+' source parts covered by native records, '+stats.exportedParts+' IFC parts; '+combined.missingParts+' missing. Review reports. IFC not guaranteed native.';}catch(e){status.textContent='Export unavailable: '+e.message+'. Use portable job or existing IFC exporter.';}finally{b.disabled=false;}};
+
 }
 
 function memoStairSource(elements,scope){return {format:'MEMO stair source geometry v1',units:'feet',axes:'source XY, Z up',scope,nativeRvtCreated:false,notice:'Source geometry only; native stair assembly and dimensions not validated',elements:elements.filter(e=>(scope==='all'||e.building===scope)&&(/IFCSTAIR/i.test(e.type)||/stair.*landing|landing.*stair/i.test(e.role||'')||/landing/i.test(e.id||'')&&e.type==='IFCSLAB')).map(e=>({id:e.id,building:e.building,levelIndex:e.level,type:e.type,role:e.role??null,pieceId:e.piece?.id??e.pieceId??null,treadFt:Number.isFinite(e.tread)?e.tread:null,riserFt:Number.isFinite(e.riser)?e.riser:null,parts:e.parts}))};}
