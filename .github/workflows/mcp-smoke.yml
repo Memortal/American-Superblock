@@ -48,6 +48,7 @@ jobs:
           node-version: '22'
       - run: npm install
       - run: npx playwright install --with-deps chromium
+      - run: node --test spatial-browser.test.mjs
       - run: npm test
         env:
           TEST_IFC: '1'
