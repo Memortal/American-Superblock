@@ -1989,6 +1989,10 @@ renderer.domElement.addEventListener('pointerup',e=>{
  document.getElementById('bimInspect').textContent=`${p.office?'OFFICE · ':''}${selectedElement?.dwellingId||p.id} · Level ${level+1} · ${type}${level<3&&p.carve?' · '+p.carve.name:''} | ${(p.core?p.area:level>=4?p.upperArea:level===0?p.groundArea:p.designArea).toFixed(1)} ft² / ${((p.core?p.area:level>=4?p.upperArea:level===0?p.groundArea:p.designArea)*FT*FT).toFixed(1)} m² | ${p.levels} storeys | Elevation ${level*LEVEL_HEIGHT}′ | ${p.polygon.length} boundary vertices${p.wingRank?` | Wing ${p.wingRank}: ${p.unitsAcrossCorridor} units (${p.unitsPerSide} per side)`:''}`;
 });
 
+// Spatial partition consumes the actual applied model, independently of export serialization.
+const spatialButton=document.createElement('button');spatialButton.id='openSpatialKernel';spatialButton.type='button';spatialButton.textContent='OPEN SPATIAL KERNEL · ROOM PLAN';spatialButton.style.cssText='width:100%;min-height:44px;margin:8px 0;';
+document.getElementById('memoBimApiPanel').append(spatialButton);
+spatialButton.onclick=async()=>{spatialButton.disabled=true;try{const {mountSpatialWorkspace}=await import('./memo-spatial-workspace.mjs?v=1');mountSpatialWorkspace({getModel:()=>({buildings:bimBuildings,elements:sectionElements}),pc:window.polygonClipping,onClose:()=>{spatialButton.disabled=false;}});}catch(e){spatialButton.disabled=false;document.getElementById('memoBimStatus').textContent='Spatial kernel failed: '+e.message;}};
 document.getElementById('memoBimExport').onclick=async()=>{
  const b=document.getElementById('memoBimExport'),status=document.getElementById('memoBimStatus'),scope=document.getElementById('memoBimScope');
  if(b.disabled)return;b.disabled=true;scope.disabled=true;
