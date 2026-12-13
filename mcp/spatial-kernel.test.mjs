@@ -28,7 +28,7 @@ test('shared edges are noded at partial boundaries without duplicate ownership',
 });
 test('conceptual room split completely covers its parent without overlaps',()=>{
   const source=face('A',polygon(rect(0,0,30,20))),rooms=proposeApartment(source,pc);
-  assert.equal(rooms.length,3);assert.ok(Math.abs(rooms[0].geometry[0][0][0][0])<31);
+  assert.equal(rooms.length,4);assert.equal(rooms[0].name,'Private hall');assert.ok(Math.abs(rooms[0].geometry[0][0][0][0])<31);
   const v=validatePartition(source.geometry,rooms,pc);assert.equal(v.topologyPass,true);assert.equal(v.programResolved,false);
   assert.ok(Math.abs(rooms.reduce((s,r)=>s+area(r.geometry),0)-600)<.01);
 });
