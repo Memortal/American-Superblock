@@ -76,15 +76,22 @@ export function proposeApartment(face,pc){
   const outer=m[0][0],longest=outer.slice(0,-1).map((p,i)=>({p,q:outer[i+1],l:Math.hypot(outer[i+1][0]-p[0],outer[i+1][1]-p[1])})).sort((a,b)=>b.l-a.l)[0];
   const u=longest.q.map((v,i)=>(v-longest.p[i])/longest.l),v=[-u[1],u[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1],world=(x,y)=>[x*u[0]+y*v[0],x*u[1]+y*v[1]];
   const us=outer.map(q=>dot(q,u)),vs=outer.map(q=>dot(q,v)),lo=Math.min(...us)-1,hi=Math.max(...us)+1,bottom=Math.min(...vs)-1,top=Math.max(...vs)+1;
-  const total=area(m),result=[];let remain=m;
+  // Reserve a four-foot private hall running along the long axis.
+  const minV=bottom+1,hall=inter(m,polygon([world(lo,minV-1),world(hi,minV-1),world(hi,minV+4),world(lo,minV+4)]));
+  if(hall.length!==1||area(hall)<40)return null;
+  let remain=diff(m,hall);const total=area(remain);
+  if(total<280)return null;
+  const result=[{...face,id:face.id+'-H',parentId:face.id,type:'room-proposal',name:'Private hall',geometry:hall,designStatus:'conceptual; entry and clear width unverified'}];
   for(const [i,def] of [[0,['Living / kitchen',.55]],[1,['Bedroom',.30]],[2,['Bath / utility',.15]]]){
     let g;
     if(i===2)g=remain;
     else{let a=lo,b=hi;for(let n=0;n<36;n++){const t=(a+b)/2,clip=polygon([world(lo,bottom),world(t,bottom),world(t,top),world(lo,top)]);if(area(inter(remain,clip))<total*def[1])a=t;else b=t;}
       g=inter(remain,polygon([world(lo,bottom),world((a+b)/2,bottom),world((a+b)/2,top),world(lo,top)]));remain=diff(remain,g);}
     if(g.length!==1||area(g)<(i===2?35:80))return null;
-    result.push({...face,id:face.id+'-R'+(i+1),parentId:face.id,type:'room-proposal',name:def[0],geometry:g,designStatus:'conceptual; access and dimensions unverified'});
+    result.push({...face,id:face.id+'-R'+(i+1),parentId:face.id,type:'room-proposal',name:def[0],geometry:g,designStatus:'conceptual; entry and dimensions unverified'});
   }
+  const edges=sharedEdges(result);
+  if(result.slice(1).some(f=>!edges.some(e=>e.kind==='shared'&&e.owners.includes(f.id)&&e.owners.includes(result[0].id)&&e.lengthFt>=3)))return null;
   return result;
 }
 export function validatePartition(carrier,faces,pc){
@@ -128,5 +135,7 @@ export function fromSuperblock(model,{building='B1',level=0,proposeRooms=true},p
   }
   const p=partition(carrier,candidates,pc),faces=p.faces.flatMap(f=>proposeRooms&&f.type==='dwelling'&&/apartment/i.test(f.name)?proposeApartment(f,pc)||[f]:[f]);
   const edges=sharedEdges(faces),validation=validatePartition(p.carrier,faces,pc);
-  return {schema:'memo-spatial-kernel-1',units:'feet',building,level,elevationFt:z,carrierBasis:'Union of actual horizontal non-roof floor-slab top footprints at this nominal level; excludes holes. No claim about air volume, absent slabs or courtyard enclosure.',...p,faces:faces.map(f=>({...f,areaSf:area(f.geometry)})),edges,validation:{...validation,nonmanifoldEdges:edges.filter(e=>e.kind==='nonmanifold').length},unsupportedSlabIds:[...new Set(unsupportedSlabs)],limitations:['Source spaces sampled 0.8 ft above nominal level; slabless/void areas are not silently filled.','Room proposals are area-based only; do not imply usable circulation, egress, minimum dimensions or construction approval.','Shared edges are candidate wall centerlines, not physical walls; openings and wall thickness are not generated.']};
+  const byId=new Map(faces.map(f=>[f.id,f]));
+  const doorIntents=edges.filter(e=>e.kind==='shared'&&e.lengthFt>=3).flatMap(e=>{const [a,b]=e.owners.map(id=>byId.get(id));return a?.parentId&&a.parentId===b?.parentId&&(a.name==='Private hall'||b.name==='Private hall')?[{edgeId:e.id,roomIds:e.owners,center:e.a.map((v,i)=>(v+e.b[i])/2),status:'candidate only; wall thickness, swing and clear width unverified'}]:[];});
+  return {schema:'memo-spatial-kernel-1',units:'feet',building,level,elevationFt:z,carrierBasis:'Union of actual horizontal non-roof floor-slab top footprints at this nominal level; excludes holes. No claim about air volume, absent slabs or courtyard enclosure.',...p,faces:faces.map(f=>({...f,areaSf:area(f.geometry)})),edges,doorIntents,validation:{...validation,nonmanifoldEdges:edges.filter(e=>e.kind==='nonmanifold').length},unsupportedSlabIds:[...new Set(unsupportedSlabs)],limitations:['Source spaces sampled 0.8 ft above nominal level; slabless/void areas are not silently filled.','Room proposals are area-based only; do not imply usable circulation, egress, minimum dimensions or construction approval.','Shared edges are candidate wall centerlines, not physical walls; openings and wall thickness are not generated.']};
 }
